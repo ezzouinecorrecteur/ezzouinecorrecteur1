@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ezzouine-correcteur</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>body{font-family:Arial;background:#eef2f7;margin:0}header{background:#12233f;color:#fff;text-align:center;padding:18px}.card{background:#fff;margin:14px;padding:16px;border-radius:12px}label{font-weight:bold;display:block;margin-top:12px}input,select,textarea{width:100%;padding:10px;margin-top:5px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box}button{border:0;color:#fff;padding:11px 16px;border-radius:8px;margin-top:12px;font-weight:bold}.red{background:#c62828}.blue{background:#1565c0}.green{background:#2e7d32;width:100%;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #ddd;padding:7px}#preview{max-width:100%;margin-top:10px;border-radius:8px;display:none}#status{color:#1565c0;font-weight:bold;margin-top:8px}</style></head>
+<body><header><h2>ezzouine-correcteur</h2><p>Prof Mohamed Ezzouine — Correcteur de français</p></header>
+<div class="card"><h3>Correction</h3>
+<label>Établissement / المؤسسة</label><input id="etab" value="Collège Jacques-Yves Cousteau">
+<label>Cycle</label><select id="cycle"><option>Collège (الإعدادي)</option><option>Lycée (الثانوي)</option></select>
+<label>Classe</label><select id="classe"><option>1AC1</option><option>1AC2</option><option>2AC1</option><option>3AC1</option><option>TC</option><option>1BAC</option></select>
+<label>Nom de l'élève</label><input id="nom" placeholder="Nom et prénom">
+<label>Type de devoir</label><select id="type"><option>Production écrite</option><option>Compréhension</option><option>Langue</option></select>
+
+<label>📷 صورة الورقة / Photo de la copie</label>
+<input type="file" id="photo" accept="image/*" capture="environment">
+<img id="preview">
+<button class="green" onclick="lirePhoto()">📷 Lire la photo / قرا الصورة</button>
+<div id="status"></div>
+
+<label>Texte / réponses de l'élève</label>
+<textarea id="texte" rows="7">À mon avis, la solitude est un problème grave. D'abord, la personne seule se sent triste. Ensuite, elle ne parle avec personne. Enfin, elle peut devenir malade. En conclusion, il faut aider les personnes seules.</textarea>
+<button class="red" onclick="corriger()">Corriger la copie</button>
+<label>Note finale /20</label><input id="note">
+<label>Commentaire</label><textarea id="commentaire" rows="4"></textarea>
+<button class="blue" onclick="ajouter()">Enregistrer dans la liste</button></div>
+
+<div class="card"><h3>Liste nominative</h3><table><thead><tr><th>N°</th><th>Nom</th><th>Classe</th><th>Note /20</th><th>Appréciation</th></tr></thead><tbody id="liste"></tbody></table><p id="vide">Aucun élève enregistré.</p>
+<button class="red" onclick="word()">Télécharger Word</button></div>
+<script>
+let eleves=[];
+photo.onchange=e=>{let f=e.target.files[0];if(f){preview.src=URL.createObjectURL(f);preview.style.display='block';lirePhoto();}};
+async function lirePhoto(){
+ let f=photo.files[0]; if(!f){alert("ختار صورة أولا");return;}
+ status.textContent="⏳ كنقرا الصورة... صبر شوية (30 ثانية)";
+ try{
+  let r=await Tesseract.recognize(f,'fra',{logger:m=>{if(m.status=='recognizing text')status.textContent='⏳ القراءة: '+Math.round(m.progress*100)+'%'}});
+  texte.value=r.data.text.trim();
+  status.textContent="✅ ساليت! راجع النص وصحح الحروف إلا غلطات، عاد دير Corriger";
+ }catch(e){status.textContent="❌ ما قدرتش نقرا الصورة، جرب صورة واضحة ومقادة";}
+}
+function corriger(){
+ let t=texte.value.trim(), mots=t.split(/\s+/).filter(Boolean).length, note=10;
+ if(mots>40)note+=3; if(/d'abord/i.test(t))note+=2; if(/ensuite|enfin/i.test(t))note+=2; if(/en conclusion|donc/i.test(t))note+=2; if(/[.!?]$/.test(t))note+=1;
+ note=Math.min(20,note); document.getElementById('note').value=note;
+ commentaire.value = note>=15?"Très bon travail, idées bien organisées.":note>=12?"Bon travail, continue à développer tes idées.":note>=10?"Travail acceptable, attention à l'organisation et à la langue.":"Il faut faire plus d'efforts : idées, connecteurs et phrases complètes.";
+}
+function ajouter(){
+ if(!nom.value){alert("كتب اسم التلميذ");return;}
+ eleves.push({nom:nom.value,classe:classe.value,note:note.value,app:commentaire.value});
+ vide.style.display='none';
+ liste.innerHTML=eleves.map((e,i)=>`<tr><td>${i+1}</td><td>${e.nom}</td><td>${e.classe}</td><td>${e.note}</td><td>${e.app}</td></tr>`).join('');
+ nom.value='';texte.value='';note.value='';commentaire.value='';preview.style.display='none';status.textContent='';
+}
+function word(){
+ let h=`<html><meta charset=utf-8><h2>Liste nominative - ${etab.value}</h2><table border=1>${liste.innerHTML}</table></html>`;
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([h],{type:'application/msword'}));a.download='liste.doc';a.click();
+}
+</script></body></html>
